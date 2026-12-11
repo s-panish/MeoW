@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 export PATH="/home/panishevasa/airlab/envs/amplicon/bin:$PATH"
 mkdir -p results/ITS/logs
 
