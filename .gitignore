@@ -35,3 +35,17 @@
 /config.yaml
 /run.sh
 /shotgun.Rmd
+
+# Intermediate R objects
+*.rds
+
+# BLAST reference database
+/results/ITS/blast/UNITE_*
+
+# MAG pipeline
+/run_shotgun_mag.sh
+/scripts_shotgun/1[1-7]_*
+
+# Python cache
+__pycache__/
+*.pyc
