@@ -1,0 +1,14 @@
+tool	version
+python	Python 3.13.18
+R	Rscript (R) version 4.5.3 (2026-03-11)
+FastQC	FastQC v0.13.0
+MultiQC	multiqc, version 1.35
+fastp	fastp 1.4.0
+Bowtie2	/home/panishevasa/airlab/envs/bowtie2/bin/bowtie2-align-s version 2.5.1
+SAMtools	samtools 1.16.1
+Kraken2	Kraken version 2.17.1
+Bracken	Bracken v2.9
+decontam	1.30.0
+phyloseq	1.54.2
+vegan	2.7.5
+ggplot2	4.0.4

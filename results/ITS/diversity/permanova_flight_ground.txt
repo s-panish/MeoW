@@ -1,0 +1,9 @@
+Permutation test for adonis under reduced model
+Permutation: free
+Number of permutations: 999
+
+vegan::adonis2(formula = bray ~ site_type, data = perm_data, permutations = 999)
+         Df SumOfSqs      R2      F Pr(>F)
+Model     1  0.10319 0.04865 0.9206  0.418
+Residual 18  2.01769 0.95135              
+Total    19  2.12088 1.00000              
