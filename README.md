@@ -265,11 +265,6 @@ sed -i "s|/home/panishevasa/airlab|$HOME/airlab|g" \
 | `scripts_shotgun/settings.R` | `results_dir`, `samples`, `events`, `timezone` |
 | `run_*.sh` | PATH и рабочая директория |
 
-В оригинальных `run_16S.sh` и `run_ITS.sh` обнаружен переход на родительский каталог. Если исправление ещё не внесено, выполните один раз:
-
-```bash
-sed -i 's|cd "$(dirname "$0")/.."|cd "$(dirname "$0")"|' run_16S.sh run_ITS.sh
-```
 
 Все три launcher должны запускаться из корня `pipeline` и переходить в каталог, где сами расположены. Исходный код не поддерживает переменные `MEOW_*` для путей: меняйте конфигурационные файлы, а не только экспорт переменных.
 
