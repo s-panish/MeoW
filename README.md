@@ -92,7 +92,9 @@ cd pipeline
 │   ├── amplicon/
 │   ├── bowtie2/
 │   └── samtools/
-├── bin/                         # дополнительные CLI при необходимости
+├── bin/                         # fastp 1.4.0
+├── Bracken/                     # исходники и сборка Bracken 2.9
+├── kraken2-stable/              # исходники Kraken2, тег 2.17.2
 ├── refdb/human/                  # индекс GRCh38
 ├── test_16S_ITS_data/             # входные FASTQ ампликонов
 ├── test_shotgun_data/             # входные FASTQ и метаданные shotgun
@@ -116,49 +118,111 @@ cd pipeline
 
 Все команды установки выполняйте на вычислительном узле. Если рабочие окружения уже существуют, не переустанавливайте их.
 
-### 3.1 Conda
+### 3.1 Менеджеры пакетов
 
-Используйте доступный на кластере Conda либо [Miniforge](https://github.com/conda-forge/miniforge/releases). Для Linux x86_64 пример установки в домашнюю директорию:
+В исходной конфигурации использовались Micromamba (`~/tools/bin/micromamba`, история указывает 3.8.0) и системная Conda (`/usr/bin/conda`, 4.6.13). Для нового сервера установите совместимую версию [Micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html) в указанный путь и используйте доступную Conda. На CentOS 7 учитывайте совместимость с glibc.
 
 ```bash
-curl -L -o Miniforge3.sh https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh
-bash Miniforge3.sh -b -p "$HOME/miniforge3"
-source "$HOME/miniforge3/etc/profile.d/conda.sh"
-conda --version
-mkdir -p ~/airlab/envs
+mkdir -p ~/airlab/envs ~/airlab/bin
+export MAMBA_ROOT_PREFIX="$HOME/.micromamba"
 ```
-
-На CentOS 7 проверьте совместимость выбранного установщика с glibc; при необходимости используйте поддерживаемую кластером версию. Если на вычислительном узле нет интернета, согласуйте загрузку пакетов с администратором.
 
 ### 3.2 amplicon
 
-Общее окружение R/Python, ампликонных инструментов и основных CLI shotgun. Следующая команда — реконструкция по зарегистрированным версиям, а не проверенный экспорт оригинального окружения. Доступность сборок и совместимость зависимостей требуют проверки Conda.
+Фактическая команда создания от 17.11.2026 (пути сокращены через `~`):
 
 ```bash
-conda create -p ~/airlab/envs/amplicon -c conda-forge -c bioconda --strict-channel-priority \
-  r-base=4.5.3 python=3.13.18 fastqc=0.13.0 multiqc=1.35 cutadapt=5.2 \
-  blast=2.9.0 fastp=1.4.0 kraken2=2.17.1 bracken=2.9
+~/tools/bin/micromamba create -y -p ~/airlab/envs/amplicon \
+  -c conda-forge -c bioconda --strict-channel-priority \
+  'r-base=4.5.*' r-rmarkdown r-knitr r-yaml r-ggplot2 r-vegan r-dplyr \
+  bioconductor-dada2 bioconductor-phyloseq bioconductor-decontam \
+  bioconductor-shortread bioconductor-biostrings fastqc multiqc cutadapt pandoc
 ```
 
-Установите R-пакеты (Bioconductor 3.22 соответствует серии R 4.5; точные версии пакетов приведены ниже):
+Дополнительная установка JupyterLab и ядра R:
 
 ```bash
-conda activate ~/airlab/envs/amplicon
-Rscript -e 'install.packages(c("BiocManager","vegan","ggplot2"), repos="https://cloud.r-project.org")'
-Rscript -e 'BiocManager::install(c("dada2","ShortRead","Biostrings","phyloseq","decontam"), version="3.22", ask=FALSE, update=FALSE)'
-conda deactivate
+~/tools/bin/micromamba install -y -p ~/airlab/envs/amplicon \
+  -c conda-forge -c bioconda --strict-channel-priority \
+  'r-base=4.5.*' jupyterlab r-irkernel
+~/tools/bin/micromamba run -p ~/airlab/envs/amplicon \
+  Rscript -e 'IRkernel::installspec(user=TRUE, name="airlab-r", displayname="R 4.5 AirLab")'
 ```
 
-Установка из CRAN/Bioconductor может дать более новые патч-версии и потребовать компиляторов. Для точного повторения предпочтителен экспорт реально работающих окружений (раздел 10). Если совместное решение Conda не находится, не меняйте версии молча: используйте исходный экспорт либо отдельные совместимые окружения и скорректируйте PATH. Место установки fastp, Kraken2, Bracken и BLAST в исходном окружении не зафиксировано отчётами; код требует их доступности через PATH.
+JupyterLab не обязателен для запуска shell-пайплайнов. Команды отражают историю установки, но без explicit-экспорта могут разрешиться в другие версии зависимостей.
 
 ### 3.3 bowtie2 и samtools
 
+Фактические команды от 05.12.2026:
+
 ```bash
-conda create -p ~/airlab/envs/bowtie2 -c conda-forge -c bioconda bowtie2=2.5.1
-conda create -p ~/airlab/envs/samtools -c conda-forge -c bioconda samtools=1.16.1
+/usr/bin/conda create -p ~/airlab/envs/bowtie2 -c conda-forge -c bioconda --override-channels bowtie2 -y
+/usr/bin/conda create -p ~/airlab/envs/samtools -c conda-forge -c bioconda --override-channels samtools -y
 ```
 
-Раздельные окружения сохраняют исходную схему проекта и позволяют избежать части конфликтов зависимостей.
+Получены Bowtie2 2.5.1 (Python 3.10.6, Perl 5.32.1, TBB 2021.7.0) и SAMtools 1.16.1 (HTSlib 1.16). Для новой установки можно зафиксировать `bowtie2=2.5.1` и `samtools=1.16.1` либо использовать explicit-экспорты.
+
+### 3.4 BLAST+ для ITS
+
+Рабочие `blastn` и `makeblastdb` версии 2.9.0+ скопированы из системного `/usr/bin`. Попытки установки через Conda и использования NCBI BLAST+ 2.17.0+ предшествовали этому решению; версия 2.17.0+ была отложена как несовместимая, точная причина не установлена.
+
+На исходном кластере:
+
+```bash
+cp -L /usr/bin/blastn ~/airlab/envs/amplicon/bin/
+cp -L /usr/bin/makeblastdb ~/airlab/envs/amplicon/bin/
+chmod +x ~/airlab/envs/amplicon/bin/{blastn,makeblastdb}
+```
+
+На другом сервере сначала убедитесь, что системные файлы имеют нужную версию и совместимы с системой. Эти файлы не входят в экспорт Micromamba.
+
+### 3.5 fastp 1.4.0
+
+```bash
+wget https://opengene.org/fastp/fastp.1.4.0 -O ~/airlab/bin/fastp
+chmod +x ~/airlab/bin/fastp
+```
+
+Готовый исполняемый файл, установлен вне Conda.
+
+### 3.6 Kraken2
+
+Исходный код: тег `2.17.2`, коммит `8c190b1b668825935dbf6dee5f969227dc8269bb`. Установленная программа сообщает `2.17.1`; причина расхождения не установлена. Для повторения используйте зафиксированный коммит исходного дерева; соответствие уже установленного бинарного комплекса этому дереву отдельно не проверялось.
+
+На `sms` получите исходный код:
+
+```bash
+cd ~/airlab
+git clone --branch 2.17.2 https://github.com/DerrickWood/kraken2.git kraken2-stable
+cd kraken2-stable
+git checkout 8c190b1b668825935dbf6dee5f969227dc8269bb
+```
+
+На вычислительном узле выполните сборку:
+
+```bash
+cd ~/airlab/kraken2-stable
+./install_kraken2.sh ~/airlab/envs/bowtie2/bin
+```
+
+### 3.7 Bracken 2.9
+
+На `sms`:
+
+```bash
+cd ~/airlab
+git clone --depth 1 --branch v2.9 https://github.com/jenniferlu717/Bracken.git
+```
+
+На вычислительном узле (с доступным компилятором и PATH из раздела 4):
+
+```bash
+cd ~/airlab/Bracken
+bash install_bracken.sh
+ln -s ~/airlab/Bracken/bracken ~/airlab/envs/bowtie2/bin/bracken
+```
+
+Bracken хранится отдельно; символическая ссылка не заменяет исходную директорию и вспомогательные файлы. Kraken2, Bracken и fastp не входят в Conda-экспорты.
 
 ## 4. Настройка путей
 
@@ -222,7 +286,24 @@ sed -i 's|cd "$(dirname "$0")/.."|cd "$(dirname "$0")"|' run_16S.sh run_ITS.sh
 | phyloseq | 1.54.2 | Объекты сообществ и таксономия |
 | vegan | 2.7-5 | Экологическая статистика |
 | ggplot2 | 4.0.4 | Графики |
-| Bash, Git, SLURM, Conda, Java | Не зарегистрированы | Системная инфраструктура; Java нужна FastQC |
+| OpenJDK | 25.0.2 | Java для FastQC |
+| Pandoc | 3.14 | Документы |
+| JupyterLab / IRkernel | 4.6.6 / 1.3.2 | Интерактивная работа |
+| IPython | 9.18.1 | Интерактивный Python |
+| rmarkdown / knitr / yaml | 2.32 / 1.52 / 2.3.12 | Вспомогательные R-пакеты |
+| dplyr | 1.2.1 | Обработка таблиц |
+| Micromamba / Conda | 3.8.0 / 4.6.13 | Менеджеры пакетов (по истории) |
+| Bash, Git, SLURM | Не зарегистрированы | Системная инфраструктура |
+
+Расположение программ (относительно `~/airlab/`):
+
+| Директория | Программы |
+|---|---|
+| `envs/amplicon/bin` | R, Python, FastQC, MultiQC, Cutadapt, BLAST+ 2.9.0+ |
+| `envs/bowtie2/bin` | Bowtie2 2.5.1, Kraken2 2.17.1, ссылка на Bracken 2.9 |
+| `envs/samtools/bin` | SAMtools 1.16.1 |
+| `bin` | fastp 1.4.0 |
+| `Bracken` | Bracken 2.9 и вспомогательные файлы |
 
 Источники: [16S versions](results/16S/versions/tool_versions.tsv), [16S sessionInfo](results/16S/versions/sessionInfo.txt), [ITS versions](results/ITS/versions/tool_versions.tsv), [ITS sessionInfo](results/ITS/versions/sessionInfo.txt), [shotgun versions](results/shotgun/tool_versions.tsv).
 
@@ -404,12 +485,13 @@ bowtie2-build --threads 4 /path/to/GRCh38.fa ~/airlab/refdb/human/GRCh38
 
 ### 8.3 Kraken2 / Bracken
 
-Используется PlusPFP с датой 2026-10-22 в имени локальной директории. Получите соответствующий архив из [Kraken2 indexes](https://benlangmead.github.io/aws-indexes/k2). Точный URL и checksum исходного архива не зарегистрированы, поэтому дату и состав необходимо сверить с источником. Не подменяйте другую версию без документирования.
+Используется PlusPFP с датой 2026-10-22 в имени локальной директории. Получите соответствующий архив из [Kraken2 indexes](https://benlangmead.github.io/aws-indexes/k2). URL восстановлен из истории команд; контрольная сумма исходного архива не зарегистрирована. Не подменяйте другую версию без документирования.
 
 ```bash
 cd ~/airlab/pipeline
 mkdir -p refdb/kraken2/k2_pluspfp_20261022
-tar -xzf /path/to/pluspfp_archive.tar.gz -C refdb/kraken2/k2_pluspfp_20261022
+wget -c https://genome-idx.s3.amazonaws.com/kraken/k2_pluspfp_20261022.tar.gz
+tar -xzf k2_pluspfp_20261022.tar.gz -C refdb/kraken2/k2_pluspfp_20261022
 ```
 
 В целевой директории должны непосредственно находиться `hash.k2d`, `opts.k2d`, `taxo.k2d` и совместимый `database150mers.kmer_distrib` для Bracken. Если архив содержит вложенную директорию, скорректируйте `kraken_db`. Исходная база занимала порядка 270 ГБ в распакованном виде; нужен запас под архив и результаты. Если распределение Bracken отсутствует, потребуется совместимая исходная библиотека и `bracken-build` ([документация](https://github.com/jenniferlu717/Bracken)); одного готового индекса может быть недостаточно. Код использует длину 150 bp и уровень S (species).
@@ -516,18 +598,28 @@ Shotgun: сопоставление интервалов с событиями �
 
 ## 10. Воспроизводимость и обновление
 
-На вычислительном узле сохраните фактические окружения (если они созданы Conda):
+На `sms` сохраните фактические спецификации и историю установки:
 
 ```bash
 cd ~/airlab/pipeline
 mkdir -p environments
-conda list --explicit -p ~/airlab/envs/amplicon > environments/amplicon-linux-64.txt
-conda list --explicit -p ~/airlab/envs/bowtie2 > environments/bowtie2-linux-64.txt
-conda list --explicit -p ~/airlab/envs/samtools > environments/samtools-linux-64.txt
-Rscript -e 'write.table(installed.packages()[,c("Package","Version")], sep="\t", quote=FALSE, row.names=FALSE)' > environments/R-packages.tsv
+~/tools/bin/micromamba list -p ~/airlab/envs/amplicon --explicit > environments/amplicon_explicit.txt
+/usr/bin/conda list -p ~/airlab/envs/bowtie2 --explicit > environments/bowtie2_explicit.txt
+/usr/bin/conda list -p ~/airlab/envs/samtools --explicit > environments/samtools_explicit.txt
+for env in amplicon bowtie2 samtools; do
+  cp ~/airlab/envs/$env/conda-meta/history environments/${env}_history.txt
+done
 ```
 
-После проверки экспортов на отсутствие приватных URL/токенов их можно добавить в Git. Для восстановления на совместимой платформе, например `conda create -p ~/airlab/envs/amplicon --file environments/amplicon-linux-64.txt`. Explicit-экспорт не гарантирует сохранение пакетов, установленных отдельно из R или pip; сохраните их версии и способ установки. Для баз сохраните источник, дату, имена и SHA256. Для FASTQ сохраните accession/manifest и соответствие ID. Фиксируйте параметры и commit SHA каждого анализа.
+После проверки файлов на отсутствие приватных URL и токенов их можно добавить в Git. Наличие экспортов в репозитории пока не подтверждено. Для восстановления на совместимой Linux x86_64 платформе используйте на вычислительном узле:
+
+```bash
+~/tools/bin/micromamba create -y -p ~/airlab/envs/amplicon --file environments/amplicon_explicit.txt
+/usr/bin/conda create -y -p ~/airlab/envs/bowtie2 --file environments/bowtie2_explicit.txt
+/usr/bin/conda create -y -p ~/airlab/envs/samtools --file environments/samtools_explicit.txt
+```
+
+Это альтернатива созданию окружений по разделам 3.2–3.3, а не дополнительный этап. После восстановления отдельно установите BLAST+, fastp, Kraken2 и Bracken по разделам 3.4–3.7. Explicit-экспорт не включает вручную добавленные файлы и может не охватывать пакеты, установленные отдельно через R или pip. Для баз сохраните источник, дату, имена и SHA256. Для FASTQ сохраните accession/manifest и соответствие ID. Фиксируйте параметры и commit SHA каждого анализа.
 
 На главном узле `sms` для обновления репозитория:
 
@@ -542,8 +634,8 @@ git push
 
 ### Ограничения текущей версии
 
-- Документация основана на исходных скриптах и отчётах о версиях; установка с нуля и полное повторное вычисление на новом кластере не проверены.
-- Точные Conda lockfiles, версия Java и контрольные суммы баз отсутствуют в исходных материалах.
+- Документация основана на исходных скриптах, отчётах о версиях, истории Conda/Micromamba и командах оболочки; установка с нуля и полное повторное вычисление на новом кластере не проверены.
+- История установки и версия Java восстановлены; содержимое explicit-экспортов и контрольные суммы баз пока не подтверждены.
 - Исправления путей launcher и shotgun weather описаны выше; их необходимо применить, если они ещё не внесены.
 - Примеры результатов показывают выходные форматы, но не подтверждают научную валидность всех выводов. Для новых низкобиомассных образцов необходимы контроли и проверка контаминации.
 - MAGs, резистом и функциональная аннотация не включены.
