@@ -18,7 +18,7 @@ if (!all(c("site_id", "datetime_start", "datetime_end") %in% names(meta))) {
   quit(save="no", status=0)
 }
 rel <- sweep(mat, 1, rowSums(mat), "/")
-alpha <- read.delim(file.path(out, "alpha_diversity.tsv"))
+alpha <- read.delim(file.path(out, "diversity", "alpha_diversity.tsv"))
 rownames(alpha) <- alpha$sample_id
 
 status <- data.frame(step=character(), status=character(), reason=character())
@@ -120,7 +120,7 @@ if (length(predictors)) {
 
 # Поисковая корреляция родов с погодой: не причинный вывод.
 if (length(predictors) && nrow(meta) >= 8) {
-  genus <- as.matrix(read.delim(file.path(out, "relative_genus.tsv"), row.names=1, check.names=FALSE))
+  genus <- as.matrix(read.delim(file.path(out, "diversity", "relative_genus.tsv"), row.names=1, check.names=FALSE))
   genus <- genus[, head(order(colMeans(genus), decreasing=TRUE), 40), drop=FALSE]
   res <- list()
   for (p in predictors) for (taxon in colnames(genus)) {
